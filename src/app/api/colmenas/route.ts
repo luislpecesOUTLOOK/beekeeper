@@ -1,15 +1,19 @@
 import { NextResponse } from 'next/server';
-import { listColmenas, createColmena } from '@/lib/colmenas';
+import { listColmenas, listColmenasPorUsuario, createColmena } from '@/lib/colmenas';
 
 export async function GET(req: Request) {
   try {
     const { searchParams } = new URL(req.url);
     const apiarioId = searchParams.get('apiarioId');
     const usuarioId = searchParams.get('usuarioId');
-    if (!apiarioId || !usuarioId) {
-      return NextResponse.json({ error: 'apiarioId y usuarioId son requeridos' }, { status: 400 });
+    if (!usuarioId) {
+      return NextResponse.json({ error: 'usuarioId es requerido' }, { status: 400 });
     }
-    const colmenas = await listColmenas(apiarioId, usuarioId);
+    if (apiarioId) {
+      const colmenas = await listColmenas(apiarioId, usuarioId);
+      return NextResponse.json({ success: true, data: colmenas });
+    }
+    const colmenas = await listColmenasPorUsuario(usuarioId);
     return NextResponse.json({ success: true, data: colmenas });
   } catch (e: any) {
     return NextResponse.json({ error: e.message || 'Error al listar colmenas' }, { status: 500 });

@@ -74,6 +74,30 @@ export async function getColmena(id: string): Promise<ColmenaOut | undefined> {
   return data ? mapColmena(data) : undefined;
 }
 
+/** Lista todas las colmenas de un usuario (a través de sus apiarios) */
+export async function listColmenasPorUsuario(usuarioId: string): Promise<ColmenaOut[]> {
+  if (!supabaseAdmin) {
+    throw new Error('SUPABASE_SERVICE_ROLE_KEY no configurada');
+  }
+  const sb: any = supabaseAdmin;
+  // Primero obtener los apiarios del usuario
+  const { data: apiarios, error: apiariosError } = await sb
+    .from('apiarios')
+    .select('id')
+    .eq('usuario_id', usuarioId);
+  if (apiariosError) throw new Error(apiariosError.message);
+  if (!apiarios || apiarios.length === 0) return [];
+  const apiarioIds = apiarios.map((a: any) => a.id);
+  // Luego obtener todas las colmenas de esos apiarios
+  const { data, error } = await sb
+    .from('colmenas')
+    .select('*')
+    .in('apiario_id', apiarioIds)
+    .order('codigo', { ascending: true });
+  if (error) throw new Error(error.message);
+  return (data || []).map(mapColmena);
+}
+
 export async function createColmena(apiarioId: string, usuarioId: string, data: ColmenaInput): Promise<ColmenaOut> {
   if (!supabaseAdmin) {
     throw new Error('SUPABASE_SERVICE_ROLE_KEY no configurada');

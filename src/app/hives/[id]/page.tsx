@@ -1,29 +1,93 @@
 "use client";
 
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { ChevronLeft, QrCode, ClipboardList, Thermometer } from "lucide-react";
-import { useSnapshot } from "@/lib/useSnapshot";
-import { store } from "@/lib/store";
+import { useAuth } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { HiveInspectionSliders } from "@/components/hives/HiveInspectionSliders";
 import { MaintenanceLogList } from "@/components/hives/MaintenanceLogList";
 import { QRCodeModal } from "@/components/hives/QRCodeModal";
+import { getColmena } from "@/lib/colmenas";
+import { getApiario } from "@/lib/apiarios";
 
 export default function HiveDetailPage() {
   const { id } = useParams();
-  const hive = useSnapshot((s) => s.getHive(String(id)));
+  const { user } = useAuth();
+  const router = useRouter();
+  const [colmena, setColmena] = useState<any>(null);
+  const [apiaryName, setApiaryName] = useState<string>("");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [showQR, setShowQR] = useState(false);
   const [activeTab, setActiveTab] = useState<"inspeccion" | "trabajos">("inspeccion");
 
-  if (!hive) {
+  useEffect(() => {
+    if (!user || !id) {
+      setLoading(false);
+      return;
+    }
+    fetchColmena();
+  }, [user, id]);
+
+  async function fetchColmena() {
+    setLoading(true);
+    setError(null);
+    try {
+      const c = await getColmena(id as string);
+      if (!c) {
+        setError("Colmena no encontrada");
+        setLoading(false);
+        return;
+      }
+      setColmena(c);
+      // Obtener el nombre del colmenar
+      if (c.apiaryId && user) {
+        try {
+          const apiario = await getApiario(c.apiaryId, user.id);
+          if (apiario) setApiaryName(apiario.name);
+        } catch {
+          // No es crítico si falla
+        }
+      }
+    } catch (e: any) {
+      setError(e.message || "Error al cargar colmena");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  if (loading) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center px-[5%] py-20">
-        <Card padded className="p-8 border border-cream/10 text-center">
+      <div className="min-h-screen flex flex-col items-center justify-center bg-[#121212] bg-[url('/comb.svg')] bg-repeat bg-[length:80px_140px]">
+        <p className="text-muted">Cargando colmena…</p>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center px-[5%] py-20 bg-[#121212] bg-[url('/comb.svg')] bg-repeat bg-[length:80px_140px]">
+        <Card padded className="p-8 sm:p-12 border border-cream/10 text-center">
+          <h2 className="text-2xl font-extrabold text-cream">Debes iniciar sesión</h2>
+          <p className="mt-2 text-muted">Inicia sesión para gestionar tus colmenas.</p>
+          <Button variant="amber" size="default" asChild onClick={() => router.push("/login")}>
+            Ir al login
+          </Button>
+        </Card>
+      </div>
+    );
+  }
+
+  if (!colmena) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center px-[5%] py-20 bg-[#121212] bg-[url('/comb.svg')] bg-repeat bg-[length:80px_140px]">
+        <Card padded className="p-8 sm:p-12 border border-cream/10 text-center">
           <h2 className="text-2xl font-extrabold text-cream">Colmena no encontrada</h2>
-          <Button variant="outline" asChild className="mt-4">
+          <p className="mt-2 text-muted">No tienes acceso a esta colmena o no existe.</p>
+          <Button variant="outline" size="default" asChild>
             <Link href="/colmenares">Volver a colmenares</Link>
           </Button>
         </Card>
@@ -59,15 +123,15 @@ export default function HiveDetailPage() {
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 mb-6">
           <div>
             <h1 className="text-balance text-3xl font-extrabold tracking-tight text-cream sm:text-4xl">
-              {hive.code}
+              {colmena.code}
             </h1>
             <p className="mt-1 text-muted leading-relaxed">
-              {hive.inventory.hiveType} · {hive.inventory.deepBoxes} piso{
-                hive.inventory.deepBoxes !== 1 ? "s" : ""
+              {colmena.inventory.hiveType} · {colmena.inventory.deepBoxes} piso{
+                colmena.inventory.deepBoxes !== 1 ? "s" : ""
               }
-              {hive.inventory.honeySupers > 0 ? ` · ${hive.inventory.honeySupers} alzas` : ""}
+              {colmena.inventory.honeySupers > 0 ? ` · ${colmena.inventory.honeySupers} alzas` : ""}
             </p>
-            <p className="text-xs font-mono text-faint mt-2">{hive.qrPayload}</p>
+            <p className="text-xs font-mono text-faint mt-2">{colmena.qrPayload}</p>
           </div>
         </div>
 
@@ -89,24 +153,24 @@ export default function HiveDetailPage() {
 
         {activeTab === "inspeccion" && (
           <HiveInspectionSliders
-            hiveId={hive.id}
-            inventory={hive.inventory}
-            initialMetrics={hive.latestMetrics}
+            hiveId={colmena.id}
+            inventory={colmena.inventory}
+            initialMetrics={colmena.latestMetrics}
             onSave={() => {}}
           />
         )}
 
         {activeTab === "trabajos" && (
-          <MaintenanceLogList hiveId={hive.id} />
+          <MaintenanceLogList hiveId={colmena.id} />
         )}
 
         {showQR && (
           <QRCodeModal
             open
             onClose={() => setShowQR(false)}
-            code={hive.code}
-            qrPayload={hive.qrPayload}
-            apiaryName={store.getApiary(hive.apiaryId)?.name}
+            code={colmena.code}
+            qrPayload={colmena.qrPayload || ""}
+            apiaryName={apiaryName}
           />
         )}
       </main>
