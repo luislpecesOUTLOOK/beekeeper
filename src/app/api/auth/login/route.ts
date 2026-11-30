@@ -31,9 +31,10 @@ export async function POST(req: Request) {
         rol: usuario.rol,
       },
     });
-  } catch {
+  } catch (err: any) {
+    console.error("Login error:", err);
     return NextResponse.json(
-      { error: "Error al iniciar sesión" },
+      { error: err.message || "Error al iniciar sesión" },
       { status: 500 },
     );
   }
