@@ -1,4 +1,4 @@
--- ============================================================
+﻿-- ============================================================
 -- Esquema relacional BeeKeeper: usuarios, colmenares, colmenas
 -- Proyecto: xasttqlijpbqvrfykwpb.supabase.co
 -- Ejecutar en: https://app.supabase.com/project/xasttqlijpbqvrfykwpb/sql
@@ -26,7 +26,7 @@ drop policy if exists "usuarios pueden leer su propio registro" on public.usuari
 create policy "usuarios pueden leer su propio registro"
   on public.usuariosbeekeeper
   for select
-  using (auth.uid()::text = id::text or email = auth.email());
+  using (auth.uid() = id or email = auth.email());
 
 drop policy if exists "service_role gestiona todos los registros" on public.usuariosbeekeeper;
 create policy "service_role gestiona todos los registros"
@@ -47,7 +47,7 @@ values (
 on conflict (email) do nothing;
 
 -- ============================================================
--- 2) Colmenares (apiarios) — pertenece a un usuario
+-- 2) Colmenares (apiarios) â€” pertenece a un usuario
 -- ============================================================
 create table if not exists public.apiarios (
   id uuid primary key default gen_random_uuid(),
@@ -70,7 +70,7 @@ drop policy if exists "usuarios leen sus propios apiarios" on public.apiarios;
 create policy "usuarios leen sus propios apiarios"
   on public.apiarios
   for select
-  using (usuario_id = auth.uid()::text);
+  using (usuario_id = auth.uid());
 
 drop policy if exists "service_role gestiona apiarios" on public.apiarios;
 create policy "service_role gestiona apiarios"
@@ -80,7 +80,7 @@ create policy "service_role gestiona apiarios"
   with check (true);
 
 -- ============================================================
--- 3) Colmenas — pertenece a un colmenar
+-- 3) Colmenas â€” pertenece a un colmenar
 -- ============================================================
 create table if not exists public.colmenas (
   id uuid primary key default gen_random_uuid(),
@@ -108,7 +108,7 @@ create policy "usuarios leen colmenas de sus apiarios"
     exists (
       select 1 from public.apiarios a
       where a.id = colmenas.apiario_id
-        and a.usuario_id = auth.uid()::text
+        and a.usuario_id = auth.uid()
     )
   );
 
@@ -120,7 +120,7 @@ create policy "service_role gestiona colmenas"
   with check (true);
 
 -- ============================================================
--- 4) Registros de mantenimiento / historial — pertenece a una colmena
+-- 4) Registros de mantenimiento / historial â€” pertenece a una colmena
 -- ============================================================
 create table if not exists public.mantenimiento_logs (
   id uuid primary key default gen_random_uuid(),
@@ -148,7 +148,7 @@ create policy "usuarios leen logs de sus colmenas"
       select 1 from public.colmenas c
       join public.apiarios a on a.id = c.apiario_id
       where c.id = mantenimiento_logs.colmena_id
-        and a.usuario_id = auth.uid()::text
+        and a.usuario_id = auth.uid()
     )
   );
 
@@ -160,7 +160,7 @@ create policy "service_role gestiona logs"
   with check (true);
 
 -- ============================================================
--- 5) Función helper para obtener el usuario_id autenticado
+-- 5) FunciÃ³n helper para obtener el usuario_id autenticado
 -- ============================================================
 create or replace function public.obtener_usuario_actual()
 returns uuid
@@ -169,16 +169,16 @@ as $$
 declare
   v_id uuid;
 begin
-  select auth.uid()::text into v_id;
+  select auth.uid() into v_id;
   return v_id;
 end;
 $$;
 
 -- ============================================================
--- Datos de ejemplo (opcional — descomentar si se desea)
+-- Datos de ejemplo (opcional â€” descomentar si se desea)
 -- ============================================================
 -- insert into public.apiarios (usuario_id, nombre, ubicacion, rega_code, notas)
--- select id, 'Valle del Henares', 'Torrejón de Ardoz, Madrid', 'REGA-28-00145', 'Zona de encina y romero'
+-- select id, 'Valle del Henares', 'TorrejÃ³n de Ardoz, Madrid', 'REGA-28-00145', 'Zona de encina y romero'
 -- from public.usuariosbeekeeper where email = 'admin@lacajaambar.local' limit 1;
 
 -- insert into public.colmenas (apiario_id, codigo, inventario, metricas_ultimas)
@@ -199,9 +199,10 @@ $$;
 --     'marcosMiel', 8,
 --     'coberturaAbejas', 78,
 --     'reinaVista', true,
---     'temperamento', 'Dócil'
+--     'temperamento', 'DÃ³cil'
 --   )
 -- from public.apiarios a
 -- join public.usuariosbeekeeper u on u.id = a.usuario_id
 -- where u.email = 'admin@lacajaambar.local' and a.nombre = 'Valle del Henares'
 -- limit 1;
+
