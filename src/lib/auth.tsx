@@ -1,11 +1,17 @@
 "use client";
 
 import { createContext, useContext, useState, useEffect, type ReactNode } from "react";
-type User = { id: string; nombre: string; email: string } | null;
+type User = {
+  id: string;
+  nombre: string;
+  email: string;
+  rol?: string;
+} | null;
 
 type AuthContextType = {
   user: User;
   login: (nombre: string, captchaToken: string) => void;
+  setSession: (usuario: NonNullable<User>) => void;
   logout: () => void;
   isLoading: boolean;
   captchaConsentGiven: boolean;
@@ -38,9 +44,18 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User>(() => {
     if (typeof window === "undefined") return null;
-    const raw = localStorage.getItem("beekeeper:user");
+    // Lee la sesión del nuevo sistema (usuariosBeekeeper) con retrocompatibilidad
+    const raw =
+      localStorage.getItem("beekeeper:session") ??
+      localStorage.getItem("beekeeper:user");
     return raw ? JSON.parse(raw) : null;
   });
+
+  const setSession = (usuario: NonNullable<User>) => {
+    localStorage.setItem("beekeeper:session", JSON.stringify(usuario));
+    localStorage.setItem("beekeeper:user", JSON.stringify(usuario));
+    setUser(usuario);
+  };
   const [isLoading, setIsLoading] = useState(false);
   const [captchaConsentGiven, setCaptchaConsentGiven] = useState<
     boolean
@@ -80,12 +95,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const logout = () => {
+    localStorage.removeItem("beekeeper:session");
     localStorage.removeItem("beekeeper:user");
     setUser(null);
   };
 
   return (
-    <AuthContext.Provider value={{ user, login, logout, isLoading, captchaConsentGiven, setCaptchaConsentGiven }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        login,
+        setSession,
+        logout,
+        isLoading,
+        captchaConsentGiven,
+        setCaptchaConsentGiven,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );
